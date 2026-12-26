@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>하하 하우스</title><meta name="robots" content="noindex,nofollow"><meta name="referrer" content="no-referrer"><meta name="theme-color" content="#6448ed"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="하하 하우스"><link rel="manifest" href="app.webmanifest"><link rel="apple-touch-icon" href="icon-180.png"><link rel="icon" href="icon-180.png">
+<style>*{box-sizing:border-box}body{margin:0;min-height:100vh;display:grid;place-items:center;background:#eeeef9;color:#212239;font:18px/1.6 -apple-system,"Apple SD Gothic Neo","Noto Sans KR",sans-serif;word-break:keep-all;padding:20px}form{background:#fff;border-radius:28px;padding:34px 30px;width:min(430px,100%);text-align:center;box-shadow:0 10px 34px #2a274718}img{width:92px;height:92px;border-radius:24px}h1{font-size:26px;margin:12px 0 4px}p{margin:0 0 18px;color:#5c5f78}label{display:block;text-align:left;font-weight:700}input{width:100%;font:inherit;font-size:21px;letter-spacing:.06em;padding:13px 15px;border:2px solid #cfcde0;border-radius:15px;margin-top:6px}button{width:100%;min-height:56px;margin-top:14px;border:0;border-radius:16px;background:#6448ed;color:#fff;font:inherit;font-weight:700}button:disabled{opacity:.55}#m{color:#a02b1c;font-weight:700;margin:14px 0 0;min-height:1.6em}:focus-visible{outline:3px solid #8f7bf7;outline-offset:2px}[hidden]{display:none}</style></head>
+<body><form id="f"><img src="icon-180.png" alt=""><h1>하하 하우스</h1><p id="t">문을 여는 중이에요</p><div id="b" hidden><label>암호<input id="p" autocomplete="current-password" autocapitalize="off" autocorrect="off" spellcheck="false" inputmode="text"></label><button id="g">들어가기</button></div><p id="m" role="alert"></p></form>
+<script type="module">
+const $=i=>document.getElementById(i),say=t=>{$('m').textContent=t}
+// 암호 자체는 남기지 않고, 꺼내 볼 수 없는 열쇠만 이 기기에 둔다
+const db=(mode,f)=>new Promise((ok,no)=>{const q=indexedDB.open('haha-door',1);q.onupgradeneeded=()=>q.result.createObjectStore('k');q.onerror=()=>no(q.error);q.onsuccess=()=>{const d=q.result,x=d.transaction('k',mode),r=f(x.objectStore('k'));x.oncomplete=()=>{d.close();ok(r.result)};x.onerror=()=>no(x.error)}})
+const un=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0)),open1=(k,iv,d)=>crypto.subtle.decrypt({name:'AES-GCM',iv:un(iv)},k,d)
+window.hahaLock=async()=>{await db('readwrite',o=>o.delete('key'));location.reload()}
+async function make(pw,I){const n=pw.toLowerCase().replace(/[^a-z0-9]/g,''),b=await crypto.subtle.importKey('raw',new TextEncoder().encode(n),'PBKDF2',false,['deriveKey']);return crypto.subtle.deriveKey({name:'PBKDF2',hash:'SHA-256',salt:un(I.salt),iterations:I.iter},b,{name:'AES-GCM',length:256},false,['decrypt'])}
+const which=async(k,I)=>{for(const f of I.files)try{await open1(k,f.civ,un(f.check));return f}catch{}}
+async function enter(k,f){
+ $('b').hidden=true;$('t').textContent='집을 불러오는 중이에요';const r=await fetch(f.name+'?v='+f.v);if(!r.ok)throw 0
+ const z=await open1(k,f.iv,await r.arrayBuffer()),h=await new Response(new Blob([z]).stream().pipeThrough(new DecompressionStream('gzip'))).text()
+ document.open();document.write(h);document.close()
+}
+const ask=t=>{$('t').textContent='가족 암호를 넣어 주세요. 이 기기에서는 한 번만 넣으면 돼요.';$('b').hidden=false;$('g').disabled=false;say(t||'');$('p').focus()}
+const dead='인터넷 연결을 확인하고 다시 열어 주세요.'
+try{
+ const I=await (await fetch('door.json',{cache:'no-store'})).json()
+ $('f').onsubmit=async e=>{e.preventDefault();$('g').disabled=true;say('확인하고 있어요');const k=await make($('p').value,I),f=await which(k,I);if(!f)return ask('암호가 맞지 않아요. 다시 넣어 주세요.');try{await db('readwrite',o=>o.put(k,'key'))}catch{}say('');enter(k,f).catch(()=>{$('t').textContent=dead})}
+ const k=await db('readonly',o=>o.get('key')).catch(()=>null),f=k&&await which(k,I);f?await enter(k,f):ask()
+}catch{$('t').textContent=dead}
+if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{})
+</script></body></html>
